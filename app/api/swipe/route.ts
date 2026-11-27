@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
       throw new DiscoverError("Body must be valid JSON", 400, "invalid_body");
     }
     const { targetId, action } = parseSwipeInput(body);
-    const result = recordSwipe(getDb(), CURRENT_USER_ID, targetId, action);
+    const result = await recordSwipe(await getDb(), CURRENT_USER_ID, targetId, action);
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
     return errorResponse(err);

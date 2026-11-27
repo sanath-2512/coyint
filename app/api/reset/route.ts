@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** POST /api/reset: demo helper that clears your swipes so you can replay the deck. */
 export async function POST() {
   try {
-    resetViewer(getDb(), CURRENT_USER_ID);
+    await resetViewer(await getDb(), CURRENT_USER_ID);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return errorResponse(err);

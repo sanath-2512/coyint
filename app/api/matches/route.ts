@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** GET /matches: the user's mutual matches, newest first. */
 export async function GET() {
   try {
-    return NextResponse.json({ matches: getMatches(getDb(), CURRENT_USER_ID) });
+    return NextResponse.json({ matches: await getMatches(await getDb(), CURRENT_USER_ID) });
   } catch (err) {
     return errorResponse(err);
   }

@@ -12,7 +12,7 @@ Requires Node.js 20 or newer.
 ```bash
 npm install
 npm run dev        # http://localhost:3000  (opens the Discover tab)
-npm test           # 34 tests for the feed, swipe, match and privacy rules
+npm test           # 37 tests for the feed, swipe, match and privacy rules
 ```
 
 For a production build: `npm run build && npm start`.
@@ -20,6 +20,23 @@ For a production build: `npm run build && npm start`.
 The SQLite database is created and seeded automatically at `data/coy.db` on first request.
 Set `COY_DB_PATH` to put it elsewhere. Delete the file to start from fresh seed data, or use the
 **Reset demo** link on the empty state.
+
+## Deploy (Vercel + Turso)
+
+Serverless hosts like Vercel have no shared, persistent disk, so a local SQLite file would lose
+swipes between requests. The app talks to SQLite through libSQL, so in production it can use a
+hosted [Turso](https://turso.tech) database (SQLite-compatible, free tier) with no code changes:
+
+1. Create a database on Turso and copy its URL (`libsql://…`) and an auth token.
+2. In Vercel → Project → Settings → Environment Variables, add `TURSO_DATABASE_URL` and
+   `TURSO_AUTH_TOKEN`.
+3. Redeploy. Tables and the 32 seed profiles are created on the first request.
+
+| Env var              | Purpose                                                     |
+| -------------------- | ----------------------------------------------------------- |
+| `TURSO_DATABASE_URL` | Hosted libSQL/Turso database. Takes priority when set.      |
+| `TURSO_AUTH_TOKEN`   | Token for that database.                                    |
+| `COY_DB_PATH`        | Local SQLite file path (default `data/coy.db`).             |
 
 ### Demo tips
 
@@ -34,7 +51,7 @@ Set `COY_DB_PATH` to put it elsewhere. Delete the file to start from fresh seed 
 | -------- | ---------------------------------------------------------- |
 | Frontend | Next.js 16 (App Router), React 19, Framer Motion for drag and animation, plain CSS, mobile-first. Fonts: Bricolage Grotesque and Outfit (self-hosted via Fontsource) |
 | Backend  | Next.js route handlers (Node runtime)                       |
-| Data     | SQLite via `better-sqlite3`                                 |
+| Data     | SQLite via libSQL (`@libsql/client`): a local file in dev, Turso in production |
 | Tests    | Vitest                                                      |
 
 ## API
@@ -86,7 +103,8 @@ matches (user_a, user_b, created_at)                          PK (user_a, user_b
 
 - The primary key on `swipes` is what guarantees a profile can only be swiped once and never
   reappears.
-- A like and the match it creates are written in one transaction.
+- A swipe and the match it creates are written in one atomic batch with no round trips in between,
+  so a double tap can't record two swipes (there's a concurrency test for this).
 - A match is stored once per pair (smaller id first), so either side can look it up.
 
 ## Privacy: never reveal who liked you unless it's mutual
@@ -117,11 +135,11 @@ lib/
   db.ts          schema, seeding, connection
   seed-data.ts   32 mock profiles
 components/      Discover, SwipeCard, MatchModal, MatchesList, TabBar, Avatar
-tests/           logic tests (in-memory SQLite) and HTTP tests against the route handlers
+tests/           logic, concurrency and HTTP tests (each on a fresh temporary SQLite file)
 ```
 
 The business logic in `lib/discover.ts` takes the database as an argument, so tests run it against
-a fresh in-memory database without starting a server.
+a fresh temporary database without starting a server.
 
 ## UX details
 
@@ -145,12 +163,7 @@ a fresh in-memory database without starting a server.
 
 - **Single user, no auth**, as the brief allows. With real users, the viewer id would come from the
   session, never from the request body.
-- **SQLite** suits a single-instance demo. In production this would be Postgres with the same
-  schema and constraints.
-- **Hosting:** SQLite needs a writable disk. On Vercel the app automatically uses `/tmp/coy.db`
-  (the only writable path there), which keeps swipes across reloads while the server instance is
-  warm but starts fresh after a cold start. For fully durable storage, run it on a host with a
-  persistent disk (a VM, or Railway/Render with a volume and `COY_DB_PATH` pointing at it), or swap
-  SQLite for a hosted database.
+- **Storage:** SQLite keeps the demo simple, and libSQL lets the same SQL run locally and on Turso.
+  At larger scale this would move to Postgres with the same schema and constraints.
 - **Not built:** undo (it would need care, since undoing a pass and then liking is the same leak as
   re-swiping), pagination of the feed, chat after a match, and rate limiting on `/swipe`.

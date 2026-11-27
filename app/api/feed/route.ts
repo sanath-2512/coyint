@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
         { status: 400 }
       );
     }
-    const profiles = getFeed(getDb(), CURRENT_USER_ID, limit);
+    const profiles = await getFeed(await getDb(), CURRENT_USER_ID, limit);
     return NextResponse.json({ profiles });
   } catch (err) {
     return errorResponse(err);

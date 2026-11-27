@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["@libsql/client", "libsql"],
   // The assignment names the endpoints GET /feed, POST /swipe and GET /matches.
   // They live under /api in Next.js, so expose the exact paths too.
   async rewrites() {

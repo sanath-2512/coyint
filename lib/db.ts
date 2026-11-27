@@ -1,9 +1,14 @@
-import Database from "better-sqlite3";
+import { createClient, type Client, type InStatement } from "@libsql/client";
 import fs from "node:fs";
 import path from "node:path";
 import { CURRENT_USER, SEED_PROFILES, avatarUrl } from "./seed-data";
 
-export type DB = Database.Database;
+/**
+ * SQLite through libSQL. Locally this is a plain SQLite file; in production it
+ * can point at a hosted Turso database, which keeps data across serverless
+ * instances (a file on Vercel's /tmp does not).
+ */
+export type DB = Client;
 
 /** There is no auth in this demo: user 1 is always the logged-in user. */
 export const CURRENT_USER_ID = 1;
@@ -43,67 +48,83 @@ CREATE INDEX IF NOT EXISTS idx_swipes_target ON swipes(target_id, swiper_id);
 CREATE INDEX IF NOT EXISTS idx_matches_b ON matches(user_b);
 `;
 
+const USER_INSERT = `INSERT OR IGNORE INTO users (id, name, age, bio, location, photo_url, interests)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)`;
+
 /** Creates the schema and loads the mock profiles if the database is empty. */
-export function migrateAndSeed(db: DB): void {
-  db.pragma("foreign_keys = ON");
-  db.exec(SCHEMA);
+export async function migrateAndSeed(db: DB): Promise<void> {
+  await db.executeMultiple(SCHEMA);
 
   // Earlier versions pointed at remote placeholder photos; switch them to the bundled avatars.
-  db.prepare(
+  await db.execute(
     "UPDATE users SET photo_url = '/avatars/' || id || '.svg' WHERE photo_url LIKE 'http%'"
-  ).run();
-
-  const { n } = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
-  if (n > 0) return;
-
-  const insertUser = db.prepare(
-    `INSERT INTO users (id, name, age, bio, location, photo_url, interests)
-     VALUES (@id, @name, @age, @bio, @location, @photo_url, @interests)`
-  );
-  const insertSwipe = db.prepare(
-    "INSERT INTO swipes (swiper_id, target_id, action) VALUES (?, ?, ?)"
   );
 
-  db.transaction(() => {
-    insertUser.run({
-      id: CURRENT_USER_ID,
-      ...CURRENT_USER,
-      interests: JSON.stringify(CURRENT_USER.interests),
+  const { rows } = await db.execute("SELECT COUNT(*) AS n FROM users");
+  if (Number(rows[0].n) > 0) return;
+
+  // INSERT OR IGNORE keeps this safe if two server instances seed at once.
+  const statements: InStatement[] = [
+    {
+      sql: USER_INSERT,
+      args: [
+        CURRENT_USER_ID,
+        CURRENT_USER.name,
+        CURRENT_USER.age,
+        CURRENT_USER.bio,
+        CURRENT_USER.location,
+        CURRENT_USER.photo_url,
+        JSON.stringify(CURRENT_USER.interests),
+      ],
+    },
+  ];
+  SEED_PROFILES.forEach((p, i) => {
+    const id = i + 2;
+    statements.push({
+      sql: USER_INSERT,
+      args: [id, p.name, p.age, p.bio, p.location, avatarUrl(id), JSON.stringify(p.interests)],
     });
-    SEED_PROFILES.forEach((p, i) => {
-      const id = i + 2;
-      insertUser.run({
-        id,
-        name: p.name,
-        age: p.age,
-        bio: p.bio,
-        location: p.location,
-        photo_url: avatarUrl(id),
-        interests: JSON.stringify(p.interests),
+    if (p.swipedMe) {
+      statements.push({
+        sql: "INSERT OR IGNORE INTO swipes (swiper_id, target_id, action) VALUES (?, ?, ?)",
+        args: [id, CURRENT_USER_ID, p.swipedMe],
       });
-      if (p.swipedMe) insertSwipe.run(id, CURRENT_USER_ID, p.swipedMe);
-    });
-  })();
+    }
+  });
+  await db.batch(statements, "write");
 }
 
-export function openDb(file: string): DB {
-  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new Database(file);
-  if (file !== ":memory:") db.pragma("journal_mode = WAL");
-  migrateAndSeed(db);
+/** Opens a database by URL (`file:...` for local SQLite, `libsql://...` for Turso). */
+export async function openDb(url: string, authToken?: string): Promise<DB> {
+  if (url.startsWith("file:")) {
+    fs.mkdirSync(path.dirname(url.slice("file:".length)), { recursive: true });
+  }
+  const db = createClient({ url, authToken });
+  await migrateAndSeed(db);
   return db;
 }
 
-// Reuse one connection across hot reloads in development.
-const globalForDb = globalThis as unknown as { __coyDb?: DB };
+function resolveUrl(): string {
+  if (process.env.TURSO_DATABASE_URL) return process.env.TURSO_DATABASE_URL;
+  if (process.env.COY_DB_PATH) return `file:${path.resolve(process.env.COY_DB_PATH)}`;
+  if (process.env.VERCEL) {
+    // Vercel's filesystem is read-only apart from /tmp, which is not shared
+    // between instances. Works for a quick look; set TURSO_DATABASE_URL to keep data.
+    console.warn("TURSO_DATABASE_URL is not set: swipes are stored in /tmp and will not persist.");
+    return "file:/tmp/coy.db";
+  }
+  return `file:${path.join(process.cwd(), "data", "coy.db")}`;
+}
 
-export function getDb(): DB {
+// One connection per server instance, reused across requests and hot reloads.
+const globalForDb = globalThis as unknown as { __coyDb?: Promise<DB> };
+
+export function getDb(): Promise<DB> {
   if (!globalForDb.__coyDb) {
-    const file =
-      process.env.COY_DB_PATH ??
-      // Vercel's filesystem is read-only apart from /tmp.
-      (process.env.VERCEL ? "/tmp/coy.db" : path.join(process.cwd(), "data", "coy.db"));
-    globalForDb.__coyDb = openDb(file);
+    globalForDb.__coyDb = openDb(resolveUrl(), process.env.TURSO_AUTH_TOKEN).catch((err) => {
+      globalForDb.__coyDb = undefined; // let the next request retry
+      throw err;
+    });
   }
   return globalForDb.__coyDb;
 }
