@@ -75,38 +75,40 @@ const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
       aria-label={`${profile.name}, ${profile.age}`}
       aria-hidden={!active}
     >
-      {imgFailed ? (
-        <div className="card-photo card-photo-fallback" aria-hidden="true">
-          {profile.name[0]}
-        </div>
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          className="card-photo"
-          src={profile.photoUrl}
-          alt={`Photo of ${profile.name}`}
-          draggable={false}
-          onError={() => setImgFailed(true)}
-        />
-      )}
+      <div className="card-photo-wrap">
+        {imgFailed ? (
+          <div className="card-photo card-photo-fallback" aria-hidden="true">
+            {profile.name[0]}
+          </div>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            className="card-photo"
+            src={profile.photoUrl}
+            alt={`Photo of ${profile.name}`}
+            draggable={false}
+            onError={() => setImgFailed(true)}
+          />
+        )}
+        <span className="card-location">
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+            <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
+          </svg>
+          {profile.location}
+        </span>
 
-      <motion.div className="stamp stamp-like" style={{ opacity: likeOpacity }}>
-        LIKE
-      </motion.div>
-      <motion.div className="stamp stamp-nope" style={{ opacity: nopeOpacity }}>
-        PASS
-      </motion.div>
+        <motion.div className="stamp stamp-like" style={{ opacity: likeOpacity }}>
+          LIKE
+        </motion.div>
+        <motion.div className="stamp stamp-nope" style={{ opacity: nopeOpacity }}>
+          PASS
+        </motion.div>
+      </div>
 
       <div className="card-info">
         <h2>
           {profile.name}, <span className="card-age">{profile.age}</span>
         </h2>
-        <p className="card-location">
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
-          </svg>
-          {profile.location}
-        </p>
         <p className="card-bio">{profile.bio}</p>
         <ul className="chips">
           {profile.interests.map((i) => (

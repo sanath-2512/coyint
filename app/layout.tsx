@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import TabBar from "@/components/TabBar";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/outfit";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,7 +13,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#fff5f7",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -19,6 +21,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <div className="app-shell">
+          <header className="brand-bar">
+            <span className="logo">
+              coy<span className="logo-dot" aria-hidden="true" />
+            </span>
+          </header>
           <main className="app-main">{children}</main>
           <TabBar />
         </div>

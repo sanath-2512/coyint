@@ -32,7 +32,7 @@ Set `COY_DB_PATH` to put it elsewhere. Delete the file to start from fresh seed 
 
 | Layer    | Choice                                                     |
 | -------- | ---------------------------------------------------------- |
-| Frontend | Next.js 16 (App Router), React 19, Framer Motion for drag and animation, plain CSS, mobile-first |
+| Frontend | Next.js 16 (App Router), React 19, Framer Motion for drag and animation, plain CSS, mobile-first. Fonts: Bricolage Grotesque and Outfit (self-hosted via Fontsource) |
 | Backend  | Next.js route handlers (Node runtime)                       |
 | Data     | SQLite via `better-sqlite3`                                 |
 | Tests    | Vitest                                                      |
@@ -124,6 +124,10 @@ The business logic in `lib/discover.ts` takes the database as an argument, so te
 a fresh in-memory database without starting a server.
 
 ## UX details
+
+- Styled to sit alongside Coy's existing app: the `coy•` wordmark, ink outlines with hard offset
+  shadows, lavender card headers, pink accents, pill tabs (like Chats' All / Matches / Admirers /
+  Crushes) and the same bottom tab bar treatment. The Matches view follows the Chats list layout.
 
 - One card at a time, with the next card peeking behind it so its photo is already loaded.
 - The card rotates as you drag, with LIKE / PASS stamps fading in. Release past 110px (or flick)

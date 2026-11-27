@@ -117,11 +117,11 @@ export default function Discover() {
     <section className="discover">
       <header className="discover-header">
         <h1>Discover</h1>
-        <div className="segmented" role="tablist" aria-label="Discover views">
+        <div className="pills" role="tablist" aria-label="Discover views">
           <button
             role="tab"
             aria-selected={view === "swipe"}
-            className={view === "swipe" ? "seg-active" : ""}
+            className={`pill ${view === "swipe" ? "pill-active" : ""}`}
             onClick={() => setView("swipe")}
           >
             Swipe
@@ -129,7 +129,7 @@ export default function Discover() {
           <button
             role="tab"
             aria-selected={view === "matches"}
-            className={view === "matches" ? "seg-active" : ""}
+            className={`pill ${view === "matches" ? "pill-active" : ""}`}
             onClick={() => setView("matches")}
           >
             Matches
@@ -154,10 +154,13 @@ export default function Discover() {
         </div>
       ) : deck.length === 0 ? (
         <div className="empty">
-          <div className="empty-icon" aria-hidden="true">
-            ✨
-          </div>
-          <p className="empty-title">You&apos;re all caught up</p>
+          <div className="empty-card">
+            <div className="empty-card-head">
+              <p className="empty-title">
+                You&apos;re all caught up <span className="dots" aria-hidden="true"><i /><i /></span>
+              </p>
+            </div>
+            <div className="empty-card-body">
           <p className="empty-text">
             You&apos;ve seen everyone for now. Check back later for new people.
           </p>
@@ -169,6 +172,8 @@ export default function Discover() {
           <button className="btn-link" onClick={() => void resetDemo()}>
             Reset demo
           </button>
+            </div>
+          </div>
         </div>
       ) : (
         <>

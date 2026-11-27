@@ -21,9 +21,6 @@ export default function MatchesList({
   if (matches.length === 0) {
     return (
       <div className="empty">
-        <div className="empty-icon" aria-hidden="true">
-          💌
-        </div>
         <p className="empty-title">No matches yet</p>
         <p className="empty-text">
           When you and someone both like each other, they&apos;ll show up here. Nobody sees a
@@ -37,19 +34,27 @@ export default function MatchesList({
   }
 
   return (
-    <ul className="matches" aria-label="Your matches">
-      {matches.map(({ profile, matchedAt }) => (
-        <li key={profile.id} className="match-row">
-          <Avatar className="match-row-photo" src={profile.photoUrl} name={profile.name} />
-          <div className="match-row-text">
-            <p className="match-row-name">
-              {profile.name}, {profile.age}
-            </p>
-            <p className="match-row-meta">{profile.location}</p>
-          </div>
-          <span className="match-row-time">{timeAgo(matchedAt)}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="matches">
+      <p className="section-label">Your matches · {matches.length}</p>
+      <ul aria-label="Your matches">
+        {matches.map(({ profile, matchedAt }) => (
+          <li key={profile.id} className="match-row">
+            <div className="match-row-avatar">
+              <Avatar className="match-row-photo" src={profile.photoUrl} name={profile.name} />
+              <span className="tag">
+                match<i aria-hidden="true" />
+              </span>
+            </div>
+            <div className="match-row-text">
+              <p className="match-row-name">
+                {profile.name}, {profile.age}
+              </p>
+              <p className="match-row-meta">You both liked each other · {profile.location}</p>
+            </div>
+            <span className="match-row-time">{timeAgo(matchedAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
