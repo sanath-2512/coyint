@@ -19,6 +19,8 @@ export interface PublicProfile {
 export interface Match {
   profile: PublicProfile;
   matchedAt: string;
+  /** Latest chat message with this match, if any (bonus chat feature). */
+  lastMessage?: { body: string; fromMe: boolean; sentAt: string } | null;
 }
 
 export interface SwipeResult {
@@ -37,7 +39,7 @@ export class DiscoverError extends Error {
   }
 }
 
-interface UserRow {
+export interface UserRow {
   id: number;
   name: string;
   age: number;
@@ -47,7 +49,7 @@ interface UserRow {
   interests: string;
 }
 
-function toPublic(row: UserRow): PublicProfile {
+export function toPublic(row: UserRow): PublicProfile {
   return {
     id: Number(row.id),
     name: String(row.name),
@@ -59,7 +61,7 @@ function toPublic(row: UserRow): PublicProfile {
   };
 }
 
-const asRows = <T>(rows: unknown[]) => rows as unknown as T[];
+export const asRows = <T>(rows: unknown[]) => rows as unknown as T[];
 
 /**
  * A stable per-viewer order (FNV-1a hash of viewer and profile id).
@@ -170,26 +172,43 @@ export async function recordSwipe(
 /** Mutual matches only, newest first. */
 export async function getMatches(db: DB, viewerId: number): Promise<Match[]> {
   const { rows } = await db.execute({
-    sql: `SELECT u.*, m.created_at AS matched_at
+    sql: `SELECT u.*, m.created_at AS matched_at,
+                 lm.body AS last_body, lm.sender_id AS last_sender, lm.created_at AS last_at
           FROM matches m
           JOIN users u ON u.id = CASE WHEN m.user_a = ?1 THEN m.user_b ELSE m.user_a END
+          LEFT JOIN messages lm ON lm.id = (
+            SELECT id FROM messages
+            WHERE (sender_id = ?1 AND recipient_id = u.id) OR (sender_id = u.id AND recipient_id = ?1)
+            ORDER BY id DESC LIMIT 1
+          )
           WHERE m.user_a = ?1 OR m.user_b = ?1
           ORDER BY m.created_at DESC, m.rowid DESC`,
     args: [viewerId],
   });
-  return asRows<UserRow & { matched_at: string }>(rows).map((r) => ({
+  type Row = UserRow & {
+    matched_at: string;
+    last_body: string | null;
+    last_sender: number | null;
+    last_at: string | null;
+  };
+  return asRows<Row>(rows).map((r) => ({
     profile: toPublic(r),
     matchedAt: String(r.matched_at),
+    lastMessage:
+      r.last_body === null
+        ? null
+        : { body: String(r.last_body), fromMe: Number(r.last_sender) === viewerId, sentAt: String(r.last_at) },
   }));
 }
 
 /**
- * Demo helper: clears the viewer's own swipes and matches so the deck can be
+ * Demo helper: clears the viewer's own swipes, matches and messages so the deck can be
  * replayed. Other users' likes are kept, so matches can happen again.
  */
 export async function resetViewer(db: DB, viewerId: number): Promise<void> {
   await db.batch(
     [
+      { sql: "DELETE FROM messages WHERE sender_id = ?1 OR recipient_id = ?1", args: [viewerId] },
       { sql: "DELETE FROM matches WHERE user_a = ?1 OR user_b = ?1", args: [viewerId] },
       { sql: "DELETE FROM swipes WHERE swiper_id = ?", args: [viewerId] },
     ],

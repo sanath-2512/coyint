@@ -6,6 +6,7 @@ import type { Match, PublicProfile, SwipeResult } from "@/lib/discover";
 import SwipeCard, { type Direction, type SwipeCardHandle } from "./SwipeCard";
 import MatchModal from "./MatchModal";
 import MatchesList from "./MatchesList";
+import ChatView from "./ChatView";
 
 type View = "swipe" | "matches";
 type Toast = { id: number; text: string; kind: "like" | "pass" | "error" };
@@ -29,6 +30,7 @@ export default function Discover() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [newMatch, setNewMatch] = useState<Match | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [chatWith, setChatWith] = useState<PublicProfile | null>(null);
   const topCard = useRef<SwipeCardHandle>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -89,10 +91,10 @@ export default function Discover() {
 
   const swipeTop = useCallback(
     (dir: Direction) => {
-      if (view !== "swipe" || newMatch || deck.length === 0) return;
+      if (view !== "swipe" || newMatch || chatWith || deck.length === 0) return;
       void topCard.current?.swipe(dir);
     },
-    [view, newMatch, deck.length]
+    [view, newMatch, chatWith, deck.length]
   );
 
   // Arrow keys on desktop.
@@ -112,6 +114,16 @@ export default function Discover() {
   }
 
   const visible = deck.slice(0, 2);
+
+  async function closeChat() {
+    setChatWith(null);
+    setView("matches");
+    // Refresh last-message previews.
+    const m = await api<{ matches: Match[] }>("/api/matches").catch(() => null);
+    if (m) setMatches(m.matches);
+  }
+
+  if (chatWith) return <ChatView profile={chatWith} onBack={() => void closeChat()} />;
 
   return (
     <section className="discover">
@@ -139,7 +151,11 @@ export default function Discover() {
       </header>
 
       {view === "matches" ? (
-        <MatchesList matches={matches} onDiscover={() => setView("swipe")} />
+        <MatchesList
+          matches={matches}
+          onDiscover={() => setView("swipe")}
+          onOpen={(p) => setChatWith(p)}
+        />
       ) : loading ? (
         <div className="deck">
           <div className="card card-skeleton" aria-label="Loading profiles" />
@@ -239,6 +255,10 @@ export default function Discover() {
             onViewMatches={() => {
               setNewMatch(null);
               setView("matches");
+            }}
+            onMessage={() => {
+              setNewMatch(null);
+              setChatWith(newMatch.profile);
             }}
           />
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Match } from "@/lib/discover";
+import type { Match, PublicProfile } from "@/lib/discover";
 import Avatar from "./Avatar";
 
 function timeAgo(iso: string): string {
@@ -14,9 +14,11 @@ function timeAgo(iso: string): string {
 export default function MatchesList({
   matches,
   onDiscover,
+  onOpen,
 }: {
   matches: Match[];
   onDiscover: () => void;
+  onOpen: (profile: PublicProfile) => void;
 }) {
   if (matches.length === 0) {
     return (
@@ -37,8 +39,9 @@ export default function MatchesList({
     <div className="matches">
       <p className="section-label">Your matches · {matches.length}</p>
       <ul aria-label="Your matches">
-        {matches.map(({ profile, matchedAt }) => (
-          <li key={profile.id} className="match-row">
+        {matches.map(({ profile, matchedAt, lastMessage }) => (
+          <li key={profile.id}>
+            <button className="match-row" onClick={() => onOpen(profile)} aria-label={`Chat with ${profile.name}`}>
             <div className="match-row-avatar">
               <Avatar className="match-row-photo" src={profile.photoUrl} name={profile.name} />
               <span className="tag">
@@ -49,9 +52,14 @@ export default function MatchesList({
               <p className="match-row-name">
                 {profile.name}, {profile.age}
               </p>
-              <p className="match-row-meta">You both liked each other · {profile.location}</p>
+              <p className={`match-row-meta ${lastMessage && !lastMessage.fromMe ? "match-row-unread" : ""}`}>
+                {lastMessage
+                  ? `${lastMessage.fromMe ? "You: " : ""}${lastMessage.body}`
+                  : `You both liked each other · Say hi 👋`}
+              </p>
             </div>
-            <span className="match-row-time">{timeAgo(matchedAt)}</span>
+            <span className="match-row-time">{timeAgo(lastMessage?.sentAt ?? matchedAt)}</span>
+            </button>
           </li>
         ))}
       </ul>

@@ -8,6 +8,7 @@ const nextConfig = {
       { source: "/feed", destination: "/api/feed" },
       { source: "/swipe", destination: "/api/swipe" },
       { source: "/matches", destination: "/api/matches" },
+      { source: "/matches/:id/messages", destination: "/api/matches/:id/messages" },
     ];
   },
 };

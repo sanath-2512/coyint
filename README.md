@@ -12,7 +12,7 @@ Requires Node.js 20 or newer.
 ```bash
 npm install
 npm run dev        # http://localhost:3000  (opens the Discover tab)
-npm test           # 37 tests for the feed, swipe, match and privacy rules
+npm test           # 53 tests for the feed, swipe, match and privacy rules
 ```
 
 For a production build: `npm run build && npm start`.
@@ -88,9 +88,23 @@ Errors use `{ "error": { "code", "message" } }`: `400` for a bad body or swiping
 { "matches": [ { "profile": { … }, "matchedAt": "…" } ] }   // newest first
 ```
 
+### Bonus: chat with matches
+
+Not part of the brief. Tap a match (or **Send a message** on the match screen) to chat.
+
+- `GET /matches/:id/messages` returns `{ profile, messages: [{ id, fromMe, body, sentAt }] }`.
+- `POST /matches/:id/messages` with `{ "body": "hi" }` returns `{ message, reply }`.
+- Only mutual matches can message each other. The match check is inside the same `INSERT`
+  statement as the message, so there's no window to sneak one in. Someone who liked you, someone
+  you liked, a missing user and yourself all get the same `404 not_matched`, so the chat API can't
+  be used to find out who liked you either.
+- The mock profiles reply with a canned line so the demo feels alive; the UI shows a short
+  "typing…" before the reply appears. `GET /matches` includes each match's `lastMessage` for the
+  list preview.
+
 ### `POST /api/reset`
 
-Demo helper. Clears your own swipes and matches so you can replay the deck. Other users' likes are
+Demo helper. Clears your own swipes, matches and messages so you can replay the deck. Other users' likes are
 kept.
 
 ## Data model
@@ -99,6 +113,7 @@ kept.
 users   (id, name, age, bio, location, photo_url, interests JSON)
 swipes  (swiper_id, target_id, action like|pass, created_at)   PK (swiper_id, target_id)
 matches (user_a, user_b, created_at)                          PK (user_a, user_b), user_a < user_b
+messages(id, sender_id, recipient_id, body 1..1000 chars, created_at)   bonus chat
 ```
 
 - The primary key on `swipes` is what guarantees a profile can only be swiped once and never
@@ -132,9 +147,10 @@ app/
   discover/page.tsx, home/page.tsx         the two tabs
 lib/
   discover.ts    feed / swipe / match logic (pure functions over a DB handle)
+  chat.ts        bonus: messages between mutual matches
   db.ts          schema, seeding, connection
   seed-data.ts   32 mock profiles
-components/      Discover, SwipeCard, MatchModal, MatchesList, TabBar, Avatar
+components/      Discover, SwipeCard, MatchModal, MatchesList, ChatView, TabBar, Avatar
 tests/           logic, concurrency and HTTP tests (each on a fresh temporary SQLite file)
 ```
 
@@ -166,4 +182,5 @@ a fresh temporary database without starting a server.
 - **Storage:** SQLite keeps the demo simple, and libSQL lets the same SQL run locally and on Turso.
   At larger scale this would move to Postgres with the same schema and constraints.
 - **Not built:** undo (it would need care, since undoing a pass and then liking is the same leak as
-  re-swiping), pagination of the feed, chat after a match, and rate limiting on `/swipe`.
+  re-swiping), pagination of the feed, real-time chat delivery (it's request/response), and rate
+  limiting on `/swipe` and messages.

@@ -44,6 +44,16 @@ CREATE TABLE IF NOT EXISTS matches (
   CHECK (user_a < user_b)
 );
 
+-- Chat between mutual matches (bonus feature).
+CREATE TABLE IF NOT EXISTS messages (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_id    INTEGER NOT NULL REFERENCES users(id),
+  recipient_id INTEGER NOT NULL REFERENCES users(id),
+  body         TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 1000),
+  created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, recipient_id, id);
 CREATE INDEX IF NOT EXISTS idx_swipes_target ON swipes(target_id, swiper_id);
 CREATE INDEX IF NOT EXISTS idx_matches_b ON matches(user_b);
 `;

@@ -10,9 +10,10 @@ interface Props {
   match: Match;
   onClose: () => void;
   onViewMatches: () => void;
+  onMessage: () => void;
 }
 
-export default function MatchModal({ match, onClose, onViewMatches }: Props) {
+export default function MatchModal({ match, onClose, onViewMatches, onMessage }: Props) {
   const primary = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -78,11 +79,14 @@ export default function MatchModal({ match, onClose, onViewMatches }: Props) {
           </motion.div>
         </div>
 
-        <button ref={primary} className="btn-primary btn-wide" onClick={onClose}>
+        <button ref={primary} className="btn-primary btn-wide" onClick={onMessage}>
+          Send a message
+        </button>
+        <button className="btn-ghost btn-wide" onClick={onClose}>
           Keep swiping
         </button>
-        <button className="btn-ghost btn-wide" onClick={onViewMatches}>
-          View matches
+        <button className="btn-link" onClick={onViewMatches}>
+          View all matches
         </button>
       </motion.div>
     </motion.div>

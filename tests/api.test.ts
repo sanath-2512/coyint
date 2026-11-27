@@ -71,3 +71,29 @@ describe("HTTP API", () => {
     expect(err.error.code).toBe("not_found");
   });
 });
+
+describe("HTTP chat API", () => {
+  it("POST then GET /matches/:id/messages for a match", async () => {
+    const mod = await import("../app/api/matches/[id]/messages/route");
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    // Aarav (id 2) was matched in the tests above.
+    const post = await mod.POST(
+      new NextRequest("http://localhost/api/matches/2/messages", {
+        method: "POST",
+        body: JSON.stringify({ body: "hello" }),
+      }),
+      ctx("2")
+    );
+    expect(post.status).toBe(201);
+    const get = await mod.GET(new NextRequest("http://localhost/api/matches/2/messages"), ctx("2"));
+    const convo = await get.json();
+    expect(convo.messages.map((m: { body: string }) => m.body)[0]).toBe("hello");
+    expect(convo.messages).toHaveLength(2);
+
+    // Ananya (id 5) liked the user but isn't matched: same 404 as anyone else.
+    const refused = await mod.GET(new NextRequest("http://localhost/api/matches/5/messages"), ctx("5"));
+    expect(refused.status).toBe(404);
+    const bad = await mod.GET(new NextRequest("http://localhost/api/matches/abc/messages"), ctx("abc"));
+    expect(bad.status).toBe(400);
+  });
+});
