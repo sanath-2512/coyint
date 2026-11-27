@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { CURRENT_USER, SEED_PROFILES, photoUrl } from "./seed-data";
+import { CURRENT_USER, SEED_PROFILES, avatarUrl } from "./seed-data";
 
 export type DB = Database.Database;
 
@@ -48,6 +48,11 @@ export function migrateAndSeed(db: DB): void {
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA);
 
+  // Earlier versions pointed at remote placeholder photos; switch them to the bundled avatars.
+  db.prepare(
+    "UPDATE users SET photo_url = '/avatars/' || id || '.svg' WHERE photo_url LIKE 'http%'"
+  ).run();
+
   const { n } = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
   if (n > 0) return;
 
@@ -73,7 +78,7 @@ export function migrateAndSeed(db: DB): void {
         age: p.age,
         bio: p.bio,
         location: p.location,
-        photo_url: photoUrl(p),
+        photo_url: avatarUrl(id),
         interests: JSON.stringify(p.interests),
       });
       if (p.swipedMe) insertSwipe.run(id, CURRENT_USER_ID, p.swipedMe);
@@ -94,7 +99,10 @@ const globalForDb = globalThis as unknown as { __coyDb?: DB };
 
 export function getDb(): DB {
   if (!globalForDb.__coyDb) {
-    const file = process.env.COY_DB_PATH ?? path.join(process.cwd(), "data", "coy.db");
+    const file =
+      process.env.COY_DB_PATH ??
+      // Vercel's filesystem is read-only apart from /tmp.
+      (process.env.VERCEL ? "/tmp/coy.db" : path.join(process.cwd(), "data", "coy.db"));
     globalForDb.__coyDb = openDb(file);
   }
   return globalForDb.__coyDb;

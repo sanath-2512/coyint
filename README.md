@@ -136,7 +136,9 @@ a fresh in-memory database without starting a server.
   comes back with an error message.
 - Clear empty states for "no profiles left" and "no matches yet", a loading skeleton, and an error
   state with retry.
-- If a photo fails to load, the card falls back to the person's initial.
+- Profile photos are illustrated avatars bundled in `public/avatars` (DiceBear "Notionists", CC0),
+  so they load on any host without a remote image service. If one still fails, the card falls back
+  to the person's initial.
 - Respects `prefers-reduced-motion`.
 
 ## Trade-offs and next steps
@@ -145,7 +147,10 @@ a fresh in-memory database without starting a server.
   session, never from the request body.
 - **SQLite** suits a single-instance demo. In production this would be Postgres with the same
   schema and constraints.
-- **Hosting:** SQLite needs a writable disk, so it runs as-is on a VM or Render/Railway with a disk;
-  serverless platforms would need a hosted database.
+- **Hosting:** SQLite needs a writable disk. On Vercel the app automatically uses `/tmp/coy.db`
+  (the only writable path there), which keeps swipes across reloads while the server instance is
+  warm but starts fresh after a cold start. For fully durable storage, run it on a host with a
+  persistent disk (a VM, or Railway/Render with a volume and `COY_DB_PATH` pointing at it), or swap
+  SQLite for a hosted database.
 - **Not built:** undo (it would need care, since undoing a pass and then liking is the same leak as
   re-swiping), pagination of the feed, chat after a match, and rate limiting on `/swipe`.

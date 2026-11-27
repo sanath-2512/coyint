@@ -47,7 +47,9 @@ describe("seed data", () => {
     for (const p of feed) {
       expect(p.name).toBeTruthy();
       expect(p.age).toBeGreaterThanOrEqual(18);
-      expect(p.photoUrl).toMatch(/^https:\/\//);
+      expect(p.photoUrl).toMatch(/^\/avatars\/\d+\.svg$/);
+      // Photos are bundled, so they load on any host without a remote image service.
+      expect(fs.existsSync(path.join(process.cwd(), "public", p.photoUrl))).toBe(true);
       expect(p.bio).toBeTruthy();
       expect(p.location).toBeTruthy();
       expect(p.interests.length).toBeGreaterThan(0);
@@ -66,6 +68,18 @@ describe("seed data", () => {
     const again = openDb(file);
     expect(getFeed(again, ME)).toHaveLength(SEED_PROFILES.length);
     again.close();
+  });
+});
+
+describe("photo migration", () => {
+  it("moves databases seeded with remote photos to the bundled avatars", () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "coy-")), "m.db");
+    const old = openDb(file);
+    old.prepare("UPDATE users SET photo_url = 'https://randomuser.me/api/portraits/men/' || id || '.jpg'").run();
+    old.close();
+    const fresh = openDb(file);
+    for (const p of getFeed(fresh, ME)) expect(p.photoUrl).toBe(`/avatars/${p.id}.svg`);
+    fresh.close();
   });
 });
 
